@@ -2,7 +2,8 @@
 
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import * as THREE from "three";
 
 import {
@@ -28,7 +29,8 @@ function Particles() {
     const arr = new Float32Array(3000);
 
     for (let i = 0; i < 3000; i++) {
-      arr[i] = (Math.random() - 0.5) * 20;
+      // Deterministic positions keep rendering pure while still scattering particles.
+      arr[i] = ((Math.sin(i * 12.9898) * 43758.5453) % 1 - 0.5) * 20;
     }
 
     return arr;
@@ -84,6 +86,47 @@ function Particles() {
   );
 }
 export default function CloudSyncLogin() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(`/api/auth/${isRegistering ? "register" : "login"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+
+      if (isRegistering) {
+        setIsRegistering(false);
+        setMessage("Account created. Please sign in.");
+        return;
+      }
+
+      router.push("/admin");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <div className="relative h-screen overflow-hidden bg-[#020617]">
 
@@ -222,15 +265,15 @@ export default function CloudSyncLogin() {
               </div>
 
               <h2 className="text-5xl font-bold text-white">
-                Welcome
+                {isRegistering ? "Create account" : "Welcome"}
               </h2>
 
               <p className="mt-3 text-gray-400">
-                Login to your cloud workspace
+                {isRegistering ? "Start using your cloud workspace" : "Login to your cloud workspace"}
               </p>
             </div>
 
-            <form className="space-y-5">
+            <form className="space-y-5" onSubmit={handleSubmit}>
 
               <div className="relative">
                 <Mail className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
@@ -238,6 +281,9 @@ export default function CloudSyncLogin() {
                 <input
                   type="email"
                   placeholder="Enter your email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
                   className="w-full rounded-3xl border border-white/10 bg-black/20 py-5 pl-14 pr-4 text-white outline-none transition focus:border-blue-500"
                 />
               </div>
@@ -248,15 +294,47 @@ export default function CloudSyncLogin() {
                 <input
                   type="password"
                   placeholder="Enter your password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={isRegistering ? 8 : undefined}
+                  required
                   className="w-full rounded-3xl border border-white/10 bg-black/20 py-5 pl-14 pr-14 text-white outline-none transition focus:border-blue-500"
                 />
 
                 <Eye className="absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
               </div>
 
-              <button className="group flex w-full items-center justify-center gap-2 rounded-3xl bg-gradient-to-r from-blue-500 to-purple-500 py-5 text-lg font-semibold text-white transition hover:scale-[1.02]">
-                Sign In
+              {error && (
+                <p className="rounded-xl bg-red-500/15 px-4 py-3 text-center text-sm text-red-300" role="alert">
+                  {error}
+                </p>
+              )}
+
+              {message && (
+                <p className="rounded-xl bg-green-500/15 px-4 py-3 text-center text-sm text-green-300" role="status">
+                  {message}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="group flex w-full items-center justify-center gap-2 rounded-3xl bg-gradient-to-r from-blue-500 to-purple-500 py-5 text-lg font-semibold text-white transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isSubmitting ? "Please wait..." : isRegistering ? "Create Account" : "Sign In"}
                 <ArrowRight className="transition group-hover:translate-x-1" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRegistering((value) => !value);
+                  setError("");
+                  setMessage("");
+                }}
+                className="w-full text-sm text-blue-300 transition hover:text-blue-200"
+              >
+                {isRegistering ? "Already have an account? Sign in" : "New here? Create an account"}
               </button>
             </form>
           </div>
